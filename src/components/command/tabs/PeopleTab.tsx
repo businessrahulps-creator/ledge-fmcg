@@ -1,4 +1,6 @@
-import { monthlyTargetsFor } from "@/lib/target-achievement";
+import { monthlyTargetsFor, memberTargetStatus, type TargetStatus } from "@/lib/target-achievement";
+import { STATUS_LABEL } from "@/components/targets/target-status";
+import { useCan } from "@/hooks/useCan";
 import { useTargetAchievement, pickRow } from "@/hooks/use-target-achievement";
 import { todayKey as __todayKey } from "@/utils/dateKey";
 import { useMemo, useState } from "react";
@@ -16,39 +18,23 @@ interface Props {
   range: PeriodRange;
 }
 
-type Status = "ontrack" | "atrisk" | "behind" | "inactive";
+const ORDER: TargetStatus[] = ["exceeded", "on_track", "behind", "needs_attention", "no_target"];
 
-const STATUS_LABEL: Record<Status, string> = {
-  ontrack: "On Track",
-  atrisk: "At Risk",
-  behind: "Behind",
-  inactive: "Inactive",
+const STATUS_STYLES: Record<TargetStatus, string> = {
+  exceeded: "bg-success/10 text-success",
+  on_track: "bg-primary/10 text-primary",
+  behind: "bg-warning/10 text-warning",
+  needs_attention: "bg-destructive/10 text-destructive",
+  no_target: "bg-muted text-muted-foreground",
 };
 
-const STATUS_STYLES: Record<Status, string> = {
-  ontrack: "bg-success/10 text-success",
-  atrisk: "bg-warning/10 text-warning",
-  behind: "bg-destructive/10 text-destructive",
-  inactive: "bg-muted text-muted-foreground",
+const STATUS_CHIP_ACTIVE: Record<TargetStatus, string> = {
+  exceeded: "ring-2 ring-success/40",
+  on_track: "ring-2 ring-primary/40",
+  behind: "ring-2 ring-warning/40",
+  needs_attention: "ring-2 ring-destructive/40",
+  no_target: "ring-2 ring-muted-foreground/30",
 };
-
-const STATUS_CHIP_ACTIVE: Record<Status, string> = {
-  ontrack: "ring-2 ring-success/40",
-  atrisk: "ring-2 ring-warning/40",
-  behind: "ring-2 ring-destructive/40",
-  inactive: "ring-2 ring-muted-foreground/30",
-};
-
-function statusFor(actual: number, target: number, orders: number): Status {
-  // Inactive: zero orders this period regardless of target
-  if (orders === 0) return "inactive";
-  if (!target) return "ontrack";
-  const ratio = actual / target;
-  if (ratio >= 0.85) return "ontrack";
-  // Behind requires orders>0 AND ratio<0.5 — handled because we hit this branch only when orders>0
-  if (ratio < 0.5) return "behind";
-  return "atrisk";
-}
 
 export function PeopleTab({ range }: Props) {
   const api = useApi();
@@ -60,7 +46,8 @@ export function PeopleTab({ range }: Props) {
   // This month's target achievement: delivered sales minus returns (shared rule, server-calculated).
   const { data: achRows } = useTargetAchievement("monthly", __todayKey());
 
-  const [filter, setFilter] = useState<Status | null>(null);
+  const canSeeMoney = useCan("see_money");
+  const [filter, setFilter] = useState<TargetStatus | null>(null);
 
   const computed = useMemo(() => {
     const prevRange: PeriodRange = {
@@ -85,22 +72,28 @@ export function PeopleTab({ range }: Props) {
       .map((s) => {
         const actual = revBy.get(s.id) || 0;
         const prev = prevRevBy.get(s.id) || 0;
-        const target = monthlyTargetsFor(targets, __todayKey()).find((t) => t.entityId === s.id)?.targetRevenue || 0;
+        const t = monthlyTargetsFor(targets, __todayKey()).find((x) => x.entityId === s.id);
+        const target = t?.targetRevenue || 0;
+        const targetOrders = t?.targetOrders || 0;
         const ordersCount = ordBy.get(s.id) || 0;
-        const achieved = pickRow(achRows, "salesperson", s.id)?.net ?? 0;
+        const ach = pickRow(achRows, "salesperson", s.id);
+        const achieved = ach?.net ?? 0;
+        const deliveredCount = ach?.deliveredCount ?? 0;
         return {
           ...s,
           actual,
           prev,
           target,
           achieved,
+          targetOrders,
+          deliveredCount,
           ordersCount,
-          status: statusFor(target ? achieved : actual, target, ordersCount),
+          status: memberTargetStatus({ targetRevenue: target, targetOrders, canSeeMoney, net: ach?.net, deliveredCount }),
         };
       })
       .sort((a, b) => b.actual - a.actual);
 
-    const counts: Record<Status, number> = { ontrack: 0, atrisk: 0, behind: 0, inactive: 0 };
+    const counts: Record<TargetStatus, number> = { exceeded: 0, on_track: 0, behind: 0, needs_attention: 0, no_target: 0 };
     rows.forEach((r) => { counts[r.status]++; });
 
     // Dormant dealers
@@ -115,7 +108,7 @@ export function PeopleTab({ range }: Props) {
       .slice(0, 5);
 
     return { rows, counts, dormant };
-  }, [salespersons, orders, distributors, targets, range, achRows]);
+  }, [salespersons, orders, distributors, targets, range, achRows, canSeeMoney]);
 
   if (loading) return <div className="space-y-4"><CardSkeleton height={60} /><CardSkeleton height={300} /></div>;
 
@@ -125,7 +118,7 @@ export function PeopleTab({ range }: Props) {
     <div className="space-y-4 md:space-y-6">
       {/* Team summary chips — clickable filters */}
       <div className="flex flex-wrap items-center gap-2">
-        {(["ontrack", "atrisk", "behind", "inactive"] as Status[]).map((s) => {
+        {ORDER.map((s) => {
           const active = filter === s;
           const disabled = computed.counts[s] === 0;
           return (
@@ -170,7 +163,8 @@ export function PeopleTab({ range }: Props) {
         ) : (
           <ul className="divide-y divide-border/60">
             {visibleRows.map((r) => {
-              const pct = r.target ? Math.min(999, Math.round((r.achieved / r.target) * 100)) : null;
+              const useMoney = canSeeMoney && r.target > 0;
+              const pct = useMoney ? Math.min(999, Math.round((r.achieved / r.target) * 100)) : r.targetOrders > 0 ? Math.min(999, Math.round((r.deliveredCount / r.targetOrders) * 100)) : null;
               const deltaPct = r.prev > 0 ? ((r.actual - r.prev) / r.prev) * 100 : null;
               const DeltaIcon =
                 deltaPct === null ? Minus : Math.abs(deltaPct) < 0.5 ? Minus : deltaPct > 0 ? TrendingUp : TrendingDown;
@@ -190,14 +184,14 @@ export function PeopleTab({ range }: Props) {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-foreground">{r.name}</p>
                         <p className="truncate text-[11px] text-muted-foreground">
-                          {r.region || "—"} · {r.ordersCount} order{r.ordersCount === 1 ? "" : "s"}
+                          {r.region || "—"} · {r.ordersCount === 0 ? "No orders in selected window" : `${r.ordersCount} order${r.ordersCount === 1 ? "" : "s"}`}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="num text-sm text-foreground">{formatCurrency(r.actual)} <span className="text-[10px] text-muted-foreground">booked</span></p>
+                        {canSeeMoney && <p className="num text-sm text-foreground">{formatCurrency(r.actual)} <span className="text-[10px] text-muted-foreground">booked</span></p>}
                         <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground num">
-                          {r.target ? (
-                            <span title="This month: delivered sales minus returns">{pct}% of {formatCurrency(r.target)} this month</span>
+                          {pct !== null ? (
+                            <span title={useMoney ? "This month: delivered sales minus returns" : "This month: delivered orders"}>{pct}% of {useMoney ? formatCurrency(r.target) : `${r.targetOrders} orders`} this month</span>
                           ) : (
                             <Link
                               to={`/salespersons/${r.id}#targets`}

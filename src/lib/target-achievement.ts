@@ -132,3 +132,15 @@ export function monthlyTargetsFor<T extends TargetLike>(targets: T[], dayKey: st
   const want = firstOfMonth(dayKey);
   return targets.filter(t => t.entityType === entityType && t.periodType === "monthly" && normalizeStoredStart("monthly", t.periodStart) === want);
 }
+
+/** Status for one person on a summary list (e.g. Command Centre People tab).
+ *  Money goal when the viewer may see money and the server sent net; else order goal. */
+export function memberTargetStatus(input: {
+  targetRevenue: number; targetOrders: number; canSeeMoney: boolean;
+  net: number | null | undefined; deliveredCount: number;
+}): TargetStatus {
+  const { targetRevenue, targetOrders, canSeeMoney, net, deliveredCount } = input;
+  if (canSeeMoney && targetRevenue > 0 && net !== null && net !== undefined) return statusFor(net, targetRevenue);
+  if (targetOrders > 0) return statusFor(deliveredCount, targetOrders);
+  return "no_target";
+}
