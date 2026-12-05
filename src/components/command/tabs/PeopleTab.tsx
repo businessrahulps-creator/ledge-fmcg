@@ -19,8 +19,8 @@ interface Props {
 type Status = "ontrack" | "atrisk" | "behind" | "inactive";
 
 const STATUS_LABEL: Record<Status, string> = {
-  ontrack: "On track",
-  atrisk: "At risk",
+  ontrack: "On Track",
+  atrisk: "At Risk",
   behind: "Behind",
   inactive: "Inactive",
 };

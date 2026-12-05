@@ -32,8 +32,8 @@ const STATUS_CONFIG: Record<StatusKey, { label: string; color: string; bg: strin
   // Brand placement (PR-B): "Exceeded" is the canonical Forest moment — money goal beaten.
   exceeded: { label: "Achieved", color: "text-success font-semibold", bg: "bg-success/12 ring-1 ring-success/20", dot: "bg-success" },
   on_track: { label: "On Track", color: "text-primary", bg: "bg-primary/5", dot: "bg-primary" },
-  behind: { label: "Behind Target", color: "text-warning", bg: "bg-warning/5", dot: "bg-warning" },
-  needs_attention: { label: "Needs Attention", color: "text-destructive", bg: "bg-destructive/5", dot: "bg-destructive" },
+  behind: { label: "Behind", color: "text-warning", bg: "bg-warning/5", dot: "bg-warning" },
+  needs_attention: { label: "At Risk", color: "text-destructive", bg: "bg-destructive/5", dot: "bg-destructive" },
   no_target: { label: "No Target Set", color: "text-muted-foreground", bg: "bg-muted/30", dot: "bg-muted-foreground" },
 };
 
@@ -305,7 +305,7 @@ export default function Targets() {
                 <SignalCard
                   tier={signalTier}
                   icon={AlertTriangle}
-                  label={signalTier === "destructive" ? "NEEDS ATTENTION" : "BEHIND TARGET"}
+                  label={signalTier === "destructive" ? "AT RISK" : "BEHIND"}
                   caption={
                     spBehind.length > 0
                       ? `${spBehind.slice(0, 3).map(s => s.name).join(", ")}${spBehind.length > 3 ? ` +${spBehind.length - 3} more` : ""} are below 60% pace`

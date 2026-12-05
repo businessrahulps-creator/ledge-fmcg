@@ -61,7 +61,7 @@ export function RunRatePill({ actualRevenue, actualCollections, periodTarget, da
       ? "Ahead of target"
       : paceState === "behind"
         ? "Behind target"
-        : "On track";
+        : "On Track";
 
   return (
     <Card className="p-4">

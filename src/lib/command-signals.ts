@@ -207,7 +207,7 @@ export function deriveSignals(ctx: SignalContext): CommandSignal[] {
     out.push({
       id: "behind-target",
       tier: "warning",
-      label: "BEHIND TARGET",
+      label: "BEHIND",
       message:
         behind.length === 1
           ? `${first.name} is behind target`

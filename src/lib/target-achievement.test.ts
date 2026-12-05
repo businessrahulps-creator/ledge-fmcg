@@ -100,3 +100,17 @@ describe("tax-exclusive basis (GST and GST-free)", () => {
     expect(a.net).toBe(667.5);
   });
 });
+
+describe("status labels", () => {
+  it("shows the approved words at each edge", async () => {
+    const { STATUS_LABEL } = await import("@/components/targets/target-status");
+    const label = (a: number, t: number) => STATUS_LABEL[statusFor(a, t)];
+    expect(label(100, 100)).toBe("Achieved");
+    expect(label(99.9, 100)).toBe("On Track");
+    expect(label(70, 100)).toBe("On Track");
+    expect(label(69.9, 100)).toBe("Behind");
+    expect(label(40, 100)).toBe("Behind");
+    expect(label(39.9, 100)).toBe("At Risk");
+    expect(label(5, 0)).toBe("No Target Set");
+  });
+});
