@@ -83,7 +83,7 @@ export interface AchOrder {
   netAmount: number; deliveredDay: string | null; cancelled: boolean; delivered: boolean;
   billedQty: number;
 }
-export interface AchCreditNote { id: string; orderId: string; noteDay: string; amount: number; qty: number; issued: boolean }
+export interface AchCreditNote { id: string; orderId: string; noteDay: string; amount: number; qty: number; issued: boolean } // amount = credit note taxable subtotal (tax-exclusive, same basis as gross)
 
 export interface Achievement {
   gross: number; returnsDeducted: number; returnsOnEarlierOrders: number; net: number;

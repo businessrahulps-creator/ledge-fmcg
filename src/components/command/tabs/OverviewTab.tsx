@@ -1,4 +1,5 @@
-import { monthlyTargetsFor } from "@/lib/target-achievement";
+import { monthlyTargetsFor, periodWindow } from "@/lib/target-achievement";
+import { useTargetAchievement, pickRow } from "@/hooks/use-target-achievement";
 import { todayKey as __todayKey } from "@/utils/dateKey";
 import { useMemo } from "react";
 import { useApi } from "@/services/api";
@@ -153,6 +154,20 @@ export function OverviewTab({ range, period = "30d" }: Props) {
 
   const periodLabel = PERIOD_LABELS[period] ?? "Period";
 
+  // This month's target achievement — same shared rule as the Targets page.
+  const monthKey = __todayKey();
+  const { data: achRows } = useTargetAchievement("monthly", monthKey);
+  const monthTarget = useMemo(() => {
+    if (!achRows) return undefined;
+    const company = pickRow(achRows, "company", null);
+    if (company && company.net === null) return undefined; // no money access
+    const net = company?.net ?? 0;
+    const target = monthlyTargetsFor(targets, monthKey).reduce((s, t) => s + (t.targetRevenue || 0), 0);
+    const { from, to } = periodWindow("monthly", monthKey);
+    const day = (k: string) => Number(k.slice(8, 10));
+    return { net, target, daysElapsed: Math.max(1, day(monthKey) - day(from) + 1), daysTotal: day(to) };
+  }, [achRows, targets, monthKey]);
+
   return (
     <div className="space-y-4 md:space-y-6">
       {loading ? (
@@ -231,6 +246,7 @@ export function OverviewTab({ range, period = "30d" }: Props) {
           periodTarget={computed.periodTarget}
           daysElapsed={computed.daysElapsed}
           daysTotal={computed.daysTotal}
+          monthTarget={monthTarget}
         />
       )}
 

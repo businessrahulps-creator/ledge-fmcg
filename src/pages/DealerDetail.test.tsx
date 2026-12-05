@@ -68,4 +68,14 @@ describe("Dealer Detail financial access", () => {
     expect(container.textContent).toContain("TEST-BILL-1");
     expect(container.textContent).toContain("500");
   });
+
+  it("shows No Target Set for a picked period without a target, never substituting today's", () => {
+    const { container } = open(true);
+    expect(container.textContent).toContain("50%");
+    fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
+    expect(container.textContent).toContain("No Target Set");
+    expect(container.textContent).not.toContain("50%");
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    expect(container.textContent).toContain("50%");
+  });
 });

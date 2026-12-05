@@ -14,6 +14,8 @@ interface Props {
   daysElapsed: number;
   /** Total days in period. */
   daysTotal: number;
+  /** This month's target achievement (delivered sales minus returns, shared rule). When given, the target column uses it. */
+  monthTarget?: { net: number; target: number; daysElapsed: number; daysTotal: number };
 }
 
 function projectClose(actual: number, elapsed: number, total: number): number {
@@ -29,18 +31,22 @@ function pace(actualPctOfTarget: number, daysElapsedPct: number): "ahead" | "ont
   return "ontrack";
 }
 
-export function RunRatePill({ actualRevenue, actualCollections, periodTarget, daysElapsed, daysTotal }: Props) {
+export function RunRatePill({ actualRevenue, actualCollections, periodTarget, daysElapsed, daysTotal, monthTarget }: Props) {
   const projectedRevenue = projectClose(actualRevenue, daysElapsed, daysTotal);
   const projectedCollections = projectClose(actualCollections, daysElapsed, daysTotal);
   const daysRemaining = Math.max(0, daysTotal - daysElapsed);
 
-  const hasTarget = periodTarget > 0;
+  const tActual = monthTarget ? monthTarget.net : actualRevenue;
+  const tTarget = monthTarget ? monthTarget.target : periodTarget;
+  const tElapsed = monthTarget ? monthTarget.daysElapsed : daysElapsed;
+  const tTotal = monthTarget ? monthTarget.daysTotal : daysTotal;
+  const hasTarget = tTarget > 0;
   const hitProbability = hasTarget
-    ? Math.max(0, Math.min(100, Math.round((projectedRevenue / periodTarget) * 100)))
+    ? Math.max(0, Math.min(100, Math.round((projectClose(tActual, tElapsed, tTotal) / tTarget) * 100)))
     : null;
 
-  const daysPct = daysTotal > 0 ? daysElapsed / daysTotal : 0;
-  const actualPct = hasTarget ? actualRevenue / periodTarget : 0;
+  const daysPct = tTotal > 0 ? tElapsed / tTotal : 0;
+  const actualPct = hasTarget ? tActual / tTarget : 0;
   const paceState = hasTarget ? pace(actualPct, daysPct) : "ontrack";
 
   const paceTone =
@@ -101,7 +107,7 @@ export function RunRatePill({ actualRevenue, actualCollections, periodTarget, da
         </div>
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Target hit probability
+            {monthTarget ? "This month's target" : "Target hit probability"}
           </p>
           {hasTarget && hitProbability !== null ? (
             <>
@@ -118,6 +124,11 @@ export function RunRatePill({ actualRevenue, actualCollections, periodTarget, da
                   style={{ width: `${Math.min(100, hitProbability)}%` }}
                 />
               </div>
+              {monthTarget && (
+                <p className="mt-1 text-[11px] text-muted-foreground num">
+                  {formatCurrency(monthTarget.net)} of {formatCurrency(monthTarget.target)} · delivered sales minus returns
+                </p>
+              )}
             </>
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">No target set</p>

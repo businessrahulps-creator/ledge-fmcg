@@ -1,4 +1,5 @@
 import { monthlyTargetsFor } from "@/lib/target-achievement";
+import { useTargetAchievement, pickRow } from "@/hooks/use-target-achievement";
 import { todayKey as __todayKey } from "@/utils/dateKey";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -56,6 +57,8 @@ export function PeopleTab({ range }: Props) {
   const orders = api.orders.list();
   const distributors = api.dealers.list();
   const targets = api.targets.list();
+  // This month's target achievement: delivered sales minus returns (shared rule, server-calculated).
+  const { data: achRows } = useTargetAchievement("monthly", __todayKey());
 
   const [filter, setFilter] = useState<Status | null>(null);
 
@@ -84,13 +87,15 @@ export function PeopleTab({ range }: Props) {
         const prev = prevRevBy.get(s.id) || 0;
         const target = monthlyTargetsFor(targets, __todayKey()).find((t) => t.entityId === s.id)?.targetRevenue || 0;
         const ordersCount = ordBy.get(s.id) || 0;
+        const achieved = pickRow(achRows, "salesperson", s.id)?.net ?? 0;
         return {
           ...s,
           actual,
           prev,
           target,
+          achieved,
           ordersCount,
-          status: statusFor(actual, target, ordersCount),
+          status: statusFor(target ? achieved : actual, target, ordersCount),
         };
       })
       .sort((a, b) => b.actual - a.actual);
@@ -110,7 +115,7 @@ export function PeopleTab({ range }: Props) {
       .slice(0, 5);
 
     return { rows, counts, dormant };
-  }, [salespersons, orders, distributors, targets, range]);
+  }, [salespersons, orders, distributors, targets, range, achRows]);
 
   if (loading) return <div className="space-y-4"><CardSkeleton height={60} /><CardSkeleton height={300} /></div>;
 
@@ -165,7 +170,7 @@ export function PeopleTab({ range }: Props) {
         ) : (
           <ul className="divide-y divide-border/60">
             {visibleRows.map((r) => {
-              const pct = r.target ? Math.min(999, Math.round((r.actual / r.target) * 100)) : null;
+              const pct = r.target ? Math.min(999, Math.round((r.achieved / r.target) * 100)) : null;
               const deltaPct = r.prev > 0 ? ((r.actual - r.prev) / r.prev) * 100 : null;
               const DeltaIcon =
                 deltaPct === null ? Minus : Math.abs(deltaPct) < 0.5 ? Minus : deltaPct > 0 ? TrendingUp : TrendingDown;
@@ -189,10 +194,10 @@ export function PeopleTab({ range }: Props) {
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="num text-sm text-foreground">{formatCurrency(r.actual)}</p>
+                        <p className="num text-sm text-foreground">{formatCurrency(r.actual)} <span className="text-[10px] text-muted-foreground">booked</span></p>
                         <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground num">
                           {r.target ? (
-                            <span>{pct}% of {formatCurrency(r.target)}</span>
+                            <span title="This month: delivered sales minus returns">{pct}% of {formatCurrency(r.target)} this month</span>
                           ) : (
                             <Link
                               to={`/salespersons/${r.id}#targets`}

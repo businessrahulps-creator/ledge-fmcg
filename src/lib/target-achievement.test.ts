@@ -86,3 +86,17 @@ describe("historical records (lookup only)", () => {
     expect(periodWindow("monthly", "2026-02-10")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
   });
 });
+
+describe("tax-exclusive basis (GST and GST-free)", () => {
+  const o = { id: "o1", salespersonId: "s1", distributorId: "d1", netAmount: 1000, deliveredDay: "2026-11-05", cancelled: false, delivered: true, billedQty: 10 };
+  it("GST business: return deducted at its taxable subtotal, not tax-inclusive total", () => {
+    // credit note: subtotal 100, 18% GST → grand total 118; only 100 is passed in
+    const a = computeAchievement([o], [{ id: "c1", orderId: "o1", noteDay: "2026-11-10", amount: 100, qty: 1, issued: true }], { from: "2026-11-01", to: "2026-11-30" });
+    expect(a.net).toBe(900);
+  });
+  it("GST-free business with rounding: subtotal 332.50 is deducted, not rounded 333", () => {
+    const a = computeAchievement([o], [{ id: "c1", orderId: "o1", noteDay: "2026-11-10", amount: 332.5, qty: 3, issued: true }], { from: "2026-11-01", to: "2026-11-30" });
+    expect(a.returnsDeducted).toBe(332.5);
+    expect(a.net).toBe(667.5);
+  });
+});
