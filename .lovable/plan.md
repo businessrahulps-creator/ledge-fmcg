@@ -13,7 +13,11 @@ Search, keyboard selection, the phone version (full-screen sheet), and what gets
 ## Also affected (same picker)
 New Order's dealer/product picker benefits from the same fix; behaviour otherwise unchanged.
 
+## Touch screens
+Phones already open a separate full-screen list that scrolls by finger. Tablets and touch laptops use the same dropdown as computers, so this fix restores finger swipe scrolling for them too.
+
 ## Checks
+- Touch: tablet-sized window with touch input; swipe the list to the last product and tap it. Phone size: confirm the full-screen list still scrolls.
 - Browser: open Add Stock at desktop and a short (≈650px tall) window; scroll to the last product with the mouse wheel and select it.
 - Confirm New Order picker still opens, searches and selects.
 - Clean build and existing tests pass. Not published.
