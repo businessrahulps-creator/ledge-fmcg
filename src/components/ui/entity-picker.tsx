@@ -61,6 +61,11 @@ export function EntityPicker({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (open) setPortalHost(triggerRef.current?.closest<HTMLElement>('[role="dialog"]') ?? null);
+  }, [open]);
   const reactId = useId();
   const inputId = id || reactId;
 
@@ -167,6 +172,7 @@ export function EntityPicker({
 
   const trigger = (
     <Button
+      ref={triggerRef}
       id={inputId}
       type="button"
       variant="outline"
@@ -214,6 +220,8 @@ export function EntityPicker({
           <PopoverContent
             align="start"
             sideOffset={4}
+            collisionPadding={8}
+            container={portalHost}
             className="p-0 w-[--radix-popover-trigger-width] min-w-[260px]"
             onOpenAutoFocus={(e) => {
               e.preventDefault();
@@ -235,8 +243,8 @@ export function EntityPicker({
             <div
               ref={listRef}
               role="listbox"
-              className="overflow-y-auto py-1"
-              style={{ maxHeight }}
+              className="overflow-y-auto overscroll-contain touch-pan-y py-1"
+              style={{ maxHeight: `min(${maxHeight}px, calc(var(--radix-popover-content-available-height, 100vh) - ${footer ? 96 : 60}px))` }}
             >
               {rows}
             </div>
